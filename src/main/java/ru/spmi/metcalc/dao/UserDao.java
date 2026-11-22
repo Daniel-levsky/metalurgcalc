@@ -4,6 +4,7 @@ import ru.spmi.metcalc.exception.DataAccessException;
 import ru.spmi.metcalc.model.ErrorCode;
 import ru.spmi.metcalc.model.Role;
 import ru.spmi.metcalc.model.User;
+import ru.spmi.metcalc.repository.UserRepository;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,8 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** Доступ к таблицам users и audit_log. Все запросы — PreparedStatement (защита от SQL-инъекций). */
-public class UserDao {
+/** Реализация {@link UserRepository} на SQLite: таблицы users и audit_log. Все запросы — PreparedStatement (защита от SQL-инъекций). */
+public class UserDao implements UserRepository {
     private final Database db;
 
     /** @param db база данных */

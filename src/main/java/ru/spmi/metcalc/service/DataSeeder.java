@@ -1,12 +1,13 @@
 package ru.spmi.metcalc.service;
 
 import ru.spmi.metcalc.calc.CalculationPipeline;
-import ru.spmi.metcalc.dao.CalculationDao;
-import ru.spmi.metcalc.dao.ReferenceDao;
-import ru.spmi.metcalc.dao.UserDao;
 import ru.spmi.metcalc.model.CalculationResult;
 import ru.spmi.metcalc.model.CastingInput;
 import ru.spmi.metcalc.model.Role;
+import ru.spmi.metcalc.repository.CalculationRepository;
+import ru.spmi.metcalc.repository.DataStore;
+import ru.spmi.metcalc.repository.ReferenceRepository;
+import ru.spmi.metcalc.repository.UserRepository;
 import ru.spmi.metcalc.security.PasswordHasher;
 
 import java.time.LocalDateTime;
@@ -29,13 +30,22 @@ public final class DataSeeder {
     private DataSeeder() { }
 
     /**
+     * Заполняет новое хранилище.
+     *
+     * @param store хранилище
+     */
+    public static void seed(DataStore store) {
+        seed(store.users(), store.references(), store.calculations());
+    }
+
+    /**
      * Заполняет базу.
      *
      * @param users пользователи
      * @param refs  справочники
      * @param calcs журнал расчётов
      */
-    public static void seed(UserDao users, ReferenceDao refs, CalculationDao calcs) {
+    public static void seed(UserRepository users, ReferenceRepository refs, CalculationRepository calcs) {
         PasswordHasher.Hashed a = PasswordHasher.hash(ADMIN_PASSWORD.toCharArray());
         long adminId = users.insert(ADMIN_LOGIN, "Администратор", a.hash(), a.salt(), Role.ADMIN);
         PasswordHasher.Hashed d = PasswordHasher.hash(DEMO_PASSWORD.toCharArray());

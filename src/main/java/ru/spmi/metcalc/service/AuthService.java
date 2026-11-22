@@ -1,10 +1,10 @@
 package ru.spmi.metcalc.service;
 
-import ru.spmi.metcalc.dao.UserDao;
 import ru.spmi.metcalc.exception.AppException;
 import ru.spmi.metcalc.model.ErrorCode;
 import ru.spmi.metcalc.model.Role;
 import ru.spmi.metcalc.model.User;
+import ru.spmi.metcalc.repository.UserRepository;
 import ru.spmi.metcalc.security.PasswordHasher;
 import ru.spmi.metcalc.security.PasswordPolicy;
 
@@ -23,10 +23,10 @@ public class AuthService {
     public static final int LOCK_SECONDS = 60;
     private static final DateTimeFormatter ISO = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
-    private final UserDao users;
+    private final UserRepository users;
 
-    /** @param users доступ к пользователям */
-    public AuthService(UserDao users) { this.users = users; }
+    /** @param users хранилище пользователей (любая реализация) */
+    public AuthService(UserRepository users) { this.users = users; }
 
     /**
      * Регистрирует нового пользователя с ролью user.

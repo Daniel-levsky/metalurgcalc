@@ -3,6 +3,7 @@ package ru.spmi.metcalc.dao;
 import ru.spmi.metcalc.exception.DataAccessException;
 import ru.spmi.metcalc.model.Equipment;
 import ru.spmi.metcalc.model.ErrorCode;
+import ru.spmi.metcalc.repository.EquipmentRepository;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -12,8 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Доступ к витрине оборудования. */
-public class EquipmentDao {
+/** Реализация {@link EquipmentRepository} на SQLite. */
+public class EquipmentDao implements EquipmentRepository {
     private final Database db;
 
     /** @param db база данных */

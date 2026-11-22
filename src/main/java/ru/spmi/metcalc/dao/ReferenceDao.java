@@ -1,11 +1,12 @@
 package ru.spmi.metcalc.dao;
 
 import ru.spmi.metcalc.calc.MethodologyTables;
-import ru.spmi.metcalc.calc.ReferenceTables;
 import ru.spmi.metcalc.exception.DataAccessException;
 import ru.spmi.metcalc.model.BilletType;
 import ru.spmi.metcalc.model.ErrorCode;
 import ru.spmi.metcalc.model.SteelGrade;
+import ru.spmi.metcalc.repository.ReferenceRepository;
+import ru.spmi.metcalc.repository.TableData;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -17,9 +18,9 @@ import java.util.Map;
 
 /**
  * Справочники: марки стали с составом и таблицы методички 8.1–8.3.
- * Реализует {@link ReferenceTables}, поэтому расчёт берёт таблицы прямо из БД.
+ * Реализация {@link ReferenceRepository} на SQLite; расчёт берёт таблицы 8.1–8.3 прямо из БД.
  */
-public class ReferenceDao implements ReferenceTables {
+public class ReferenceDao implements ReferenceRepository {
     private final Database db;
 
     /** @param db база данных */
@@ -95,14 +96,6 @@ public class ReferenceDao implements ReferenceTables {
             throw new DataAccessException(ErrorCode.E030, "чтение таблицы " + table, e);
         }
     }
-
-    /**
-     * Содержимое таблицы.
-     *
-     * @param columns имена столбцов
-     * @param rows    строки
-     */
-    public record TableData(String[] columns, List<Object[]> rows) { }
 
     @Override
     public double maxCastingTime(double ladleCapacityT) {

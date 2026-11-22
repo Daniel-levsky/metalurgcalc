@@ -24,6 +24,9 @@ public final class AppPaths {
     /** @return путь к файлу базы данных */
     public static Path database() { return dataDir().resolve("metcalc.db"); }
 
+    /** @return папка резервных копий базы */
+    public static Path backups() { return dataDir().resolve("backups"); }
+
     /** @return путь к файлу журнала работы */
     public static Path logFile() { return dataDir().resolve("metcalc.log"); }
 }

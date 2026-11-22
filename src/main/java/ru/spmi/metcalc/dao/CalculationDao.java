@@ -13,6 +13,8 @@ import ru.spmi.metcalc.model.JournalRow;
 import ru.spmi.metcalc.model.MouldType;
 import ru.spmi.metcalc.model.NozzleType;
 import ru.spmi.metcalc.model.ZoneLengthMethod;
+import ru.spmi.metcalc.repository.CalculationRepository;
+import ru.spmi.metcalc.repository.ReferenceRepository;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -28,9 +30,9 @@ import java.util.Optional;
 
 /**
  * Журнал расчётов: сохранение (исходные данные + снимок результата + замечания) одной транзакцией,
- * чтение, поиск, удаление и статистика.
+ * чтение, поиск, удаление и статистика. Реализация {@link CalculationRepository} на SQLite.
  */
-public class CalculationDao {
+public class CalculationDao implements CalculationRepository {
     private static final String INSERT_CALC = """
             INSERT INTO calculations(user_id, created_at, title, input_mode, steel_grade_id, caster_type_id, mould_coef_id,
               carbon_pct, heat_mass, heat_cycle, cycle_ratio, billet_type, width, thickness, casting_speed, density,
@@ -41,13 +43,13 @@ public class CalculationDao {
               ?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?)""";
 
     private final Database db;
-    private final ReferenceDao refs;
+    private final ReferenceRepository refs;
 
     /**
      * @param db   база данных
      * @param refs справочники (для поиска марки стали)
      */
-    public CalculationDao(Database db, ReferenceDao refs) {
+    public CalculationDao(Database db, ReferenceRepository refs) {
         this.db = db;
         this.refs = refs;
     }
