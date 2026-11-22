@@ -30,12 +30,31 @@ class CasterParametersCalculatorTest {
     }
 
     @Test
-    @DisplayName("Дробное число ручьёв даёт замечание E-011, но не ошибку")
+    @DisplayName("Округление числа ручьёв: 1,05 → 1 допустимо, 1,26 → 1 даёт замечание E-011")
     void roundedStrandsWarning() {
         CalcLog log = new CalcLog();
         calc.calculate(CastingInput.controlExample(), log);
-        assertTrue(log.checks().stream().anyMatch(c -> c.code() == ErrorCode.E011));
-        assertTrue(log.checks().stream().noneMatch(c -> c.level() == ru.spmi.metcalc.model.CheckLevel.ERROR));
+        assertTrue(log.checks().stream().noneMatch(c -> c.code() == ErrorCode.E011), "как в методичке: 1,05 → 1");
+        CastingInput in = CastingInput.controlExample();
+        in.setCycleRatio(1.25);
+        CalcLog log2 = new CalcLog();
+        CasterResult r = calc.calculate(in, log2);
+        assertEquals(1, r.strands());
+        assertTrue(log2.checks().stream().anyMatch(c -> c.code() == ErrorCode.E011));
+    }
+
+    @Test
+    @DisplayName("Радиус не меньше 42b: для толстой заготовки принимается 42b")
+    void radiusAtLeast42b() {
+        CastingInput in = CastingInput.controlExample();
+        in.setWidth(0.30);
+        in.setThickness(0.30);
+        in.setBilletType(ru.spmi.metcalc.model.BilletType.BLOOM);
+        in.setCastingSpeed(0.68);
+        in.setCasterTypeOverride(CasterType.RADIAL_SOLID);
+        CasterResult r = calc.calculate(in, new CalcLog());
+        assertEquals(42 * 0.30, r.radius(), 1e-9);
+        assertTrue(r.radius() >= 2 * r.liquidDepth() / Math.PI);
     }
 
     @Test
@@ -46,6 +65,17 @@ class CasterParametersCalculatorTest {
         CalcLog log = new CalcLog();
         calc.calculate(in, log);
         assertTrue(log.checks().stream().anyMatch(c -> c.code() == ErrorCode.E012));
+    }
+
+    @Test
+    @DisplayName("Вертикальная МНЛЗ: радиуса нет, высота ≈ Lл")
+    void verticalHasNoRadius() {
+        CastingInput in = CastingInput.controlExample();
+        in.setCastingSpeed(0.8);
+        CasterResult r = calc.calculate(in, new CalcLog());
+        assertEquals(CasterType.VERTICAL, r.casterType());
+        assertEquals(0, r.radius());
+        assertEquals(r.liquidDepth(), r.height(), 1e-9);
     }
 
     @Test

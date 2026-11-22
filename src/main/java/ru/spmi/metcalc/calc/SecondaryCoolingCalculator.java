@@ -67,12 +67,14 @@ public class SecondaryCoolingCalculator {
         }
 
         double perimeter = 2 * (w + b);
-        double lZone = in.getZoneLengthMethod() == ZoneLengthMethod.BY_RADIUS
+        // (10.10) имеет смысл только для МНЛЗ с дугой; для вертикальной берётся (10.9)
+        boolean byRadius = in.getZoneLengthMethod() == ZoneLengthMethod.BY_RADIUS && cast.radius() > 0;
+        double lZone = byRadius
                 ? 2 * Math.PI * cast.radius() / 4 - in.getMouldLength()
                 : cast.liquidDepth() - in.getMouldLength();
-        log.step(STAGE, in.getZoneLengthMethod() == ZoneLengthMethod.BY_RADIUS ? "10.10" : "10.9", "Длина ЗВО",
-                in.getZoneLengthMethod() == ZoneLengthMethod.BY_RADIUS ? "lЗВО = 2πR/4 − lк" : "lЗВО = Lл − lк",
-                in.getZoneLengthMethod() == ZoneLengthMethod.BY_RADIUS
+        log.step(STAGE, byRadius ? "10.10" : "10.9", "Длина ЗВО",
+                byRadius ? "lЗВО = 2πR/4 − lк" : "lЗВО = Lл − lк",
+                byRadius
                         ? "2·3,1416·" + num(cast.radius(), 2) + "/4 − " + num(in.getMouldLength(), 2)
                         : num(cast.liquidDepth(), 2) + " − " + num(in.getMouldLength(), 2),
                 num(lZone, 2) + " м");

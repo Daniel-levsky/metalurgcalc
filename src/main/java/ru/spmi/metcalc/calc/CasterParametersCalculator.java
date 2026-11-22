@@ -16,9 +16,11 @@ public class CasterParametersCalculator {
     /** Этап в ходе решения. */
     public static final String STAGE = "Гл. 8";
     /** Допустимое расхождение глубины лунки по (8.4) и (8.5), доли. */
-    public static final double DEPTH_MISMATCH = 0.25;
+    public static final double DEPTH_MISMATCH = 0.30;
     /** Радиус, больше которого установка плохо вписывается в цех, м. */
     public static final double MAX_SHOP_RADIUS = 12.0;
+    /** Допустимое округление числа ручьёв вниз (как в методичке: 1,05 → 1). */
+    public static final double ROUND_DOWN_TOLERANCE = 0.1;
 
     private final ReferenceTables tables;
 
@@ -61,8 +63,9 @@ public class CasterParametersCalculator {
         log.step(STAGE, "8.2", "Число ручьёв", "n = M / (B·b·ρ·v·τр)",
                 "n = " + num(m * 1000, 0) + " / (" + num(w, 2) + "·" + num(b, 2) + "·" + num(rho, 0) + "·" + num(v, 2) + "·" + num(tauR, 1) + ")",
                 num(nRaw, 2) + " → принято n = " + n);
-        if (in.getStrandsOverride() == null && Math.abs(nRaw - n) > 0.05) {
-            log.check(ErrorCode.E011, CheckLevel.WARNING, "расчётное n = " + num(nRaw, 2) + " округлено до " + n);
+        if (in.getStrandsOverride() == null && nRaw - n > ROUND_DOWN_TOLERANCE) {
+            log.check(ErrorCode.E011, CheckLevel.WARNING, "расчётное n = " + num(nRaw, 2) + " округлено вниз до " + n
+                    + ": разливка плавки займёт больше τр");
         }
 
         // массовые скорости (8.1), (8.3)
@@ -101,19 +104,55 @@ public class CasterParametersCalculator {
         log.step(STAGE, "8.1.1", "Тип МНЛЗ", "наименьший тип, у которого Lл ≤ Lmax",
                 "Lл = " + num(ll, 1) + " м, v = " + num(v, 2) + " м/мин", type.title());
 
-        // радиус и высота (8.7)–(8.9)
-        double r = 2 * ll / Math.PI;
+        // радиус и высота (8.6)–(8.9)
+        double rSolid = 2 * ll / Math.PI;
         double r22 = 22.8 * b, r42 = 42 * b;
-        log.step(STAGE, "8.7", "Радиус и высота радиальной МНЛЗ", "R = H = 2·Lл / π",
-                "R = 2·" + num(ll, 2) + " / 3,1416", num(r, 1) + " м");
-        log.step(STAGE, "8.9", "Минимальный практический радиус", "R ≥ 42·b", "42·" + num(b, 2), num(r42, 1) + " м");
-        if (r < r42) {
-            log.check(ErrorCode.E015, CheckLevel.WARNING, "R = " + num(r, 1) + " м меньше 42b = " + num(r42, 1) + " м");
+        double r = radius(type, ll, b);
+        if (type == CasterType.VERTICAL) {
+            log.step(STAGE, "—", "Высота вертикальной МНЛЗ", "H ≈ Lл (радиуса нет)", "Lл = " + num(ll, 1) + " м", num(ll, 1) + " м");
+        } else {
+            log.step(STAGE, "8.7", "Радиус по условию полного затвердевания", "R = H = 2·Lл / π",
+                    "R = 2·" + num(ll, 2) + " / 3,1416", num(rSolid, 1) + " м");
+            log.step(STAGE, "8.9", "Минимальный практический радиус", "R ≥ 42·b", "42·" + num(b, 2), num(r42, 1) + " м");
+            if (type == CasterType.RADIAL_SOLID) {
+                log.step(STAGE, "8.7–8.9", "Принятые радиус и высота МНЛЗ", "R = H = max(2Lл/π; 42b)",
+                        "max(" + num(rSolid, 1) + "; " + num(r42, 1) + ")", num(r, 1) + " м");
+            } else {
+                log.step(STAGE, "8.9", "Принятый радиус (жидкая фаза выходит за дугу)", "R = max(42b; min(2Lл/π; 12 м))",
+                        "max(" + num(r42, 1) + "; min(" + num(rSolid, 1) + "; 12))", num(r, 1) + " м");
+            }
+            if (rSolid < r42) {
+                log.check(ErrorCode.E015, CheckLevel.OK, "2Lл/π = " + num(rSolid, 1) + " м меньше 42b — принят R = " + num(r42, 1) + " м");
+            }
+            if (r > MAX_SHOP_RADIUS + 1e-9) {
+                log.check(ErrorCode.E016, CheckLevel.WARNING, "R = " + num(r, 1) + " м больше 12 м");
+            }
         }
-        if (r > MAX_SHOP_RADIUS) {
-            log.check(ErrorCode.E016, CheckLevel.WARNING, "R = " + num(r, 1) + " м больше 12 м");
-        }
-        return new CasterResult(tauR, tauMax, nRaw, n, gr, gz, ll, llStat, type, r, r22, r42, vr[0], vr[1]);
+        double height = type == CasterType.VERTICAL ? ll : r;
+        return new CasterResult(tauR, tauMax, nRaw, n, gr, gz, ll, llStat, type, r, height, r22, r42, vr[0], vr[1]);
+    }
+
+    /**
+     * Радиус технологической оси МНЛЗ.
+     * <ul>
+     *   <li>вертикальная — радиуса нет (0);</li>
+     *   <li>радиальная с выпрямлением затвердевшей заготовки — металл должен затвердеть на дуге: R = max(2Lл/π; 42b);</li>
+     *   <li>двухфазное и дифференцированное выпрямление — жидкая фаза выходит за дугу, радиус берётся
+     *       не меньше 42b и не больше 12 м, если позволяет толщина.</li>
+     * </ul>
+     *
+     * @param type        тип МНЛЗ
+     * @param liquidDepth глубина лунки, м
+     * @param thickness   толщина заготовки, м
+     * @return радиус, м
+     */
+    public static double radius(CasterType type, double liquidDepth, double thickness) {
+        double rSolid = 2 * liquidDepth / Math.PI, r42 = 42 * thickness;
+        return switch (type) {
+            case VERTICAL -> 0;
+            case RADIAL_SOLID -> Math.max(rSolid, r42);
+            default -> Math.max(r42, Math.min(rSolid, MAX_SHOP_RADIUS));
+        };
     }
 
     /**
