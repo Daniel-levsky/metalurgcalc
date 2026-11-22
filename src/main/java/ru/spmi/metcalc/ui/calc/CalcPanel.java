@@ -16,6 +16,7 @@ import ru.spmi.metcalc.model.NozzleType;
 import ru.spmi.metcalc.model.SteelGrade;
 import ru.spmi.metcalc.model.User;
 import ru.spmi.metcalc.model.ZoneLengthMethod;
+import ru.spmi.metcalc.report.ResultRows;
 import ru.spmi.metcalc.service.CalculationService;
 import ru.spmi.metcalc.ui.ErrorDialog;
 import ru.spmi.metcalc.ui.Ui;
@@ -576,6 +577,7 @@ public class CalcPanel extends JPanel {
                     Object[] o = get();
                     current = in;
                     show((CalculationResult) o[0], (Long) o[1]);
+                    if (o[1] != null) onSaved.run();
                 } catch (java.util.concurrent.ExecutionException e) {
                     status.accept("Расчёт не выполнен");
                     ErrorDialog.show(CalcPanel.this, e.getCause());
@@ -599,6 +601,7 @@ public class CalcPanel extends JPanel {
         try {
             savedId = service.save(result, user.get());
             status.accept("Сохранено в журнал: запись № " + savedId);
+            onSaved.run();
         } catch (RuntimeException e) {
             ErrorDialog.show(this, e);
         }
@@ -616,6 +619,32 @@ public class CalcPanel extends JPanel {
             ErrorDialog.show(this, e);
         }
     }
+
+    /**
+     * Открывает расчёт из журнала: заполняет форму и пересчитывает (запись в журнале не меняется).
+     *
+     * @param in исходные данные записи
+     * @param id номер записи
+     */
+    public void open(CastingInput in, long id) {
+        fill(in);
+        CastingInput read = readInput();
+        if (read == null) {
+            status.accept("Запись № " + id + " открыта, но данные не проходят проверку — исправьте поля");
+            return;
+        }
+        try {
+            show(service.calculate(read), id);
+            status.accept("Открыт расчёт № " + id + " из журнала");
+        } catch (RuntimeException e) {
+            ErrorDialog.show(this, e);
+        }
+    }
+
+    private Runnable onSaved = () -> { };
+
+    /** @param r что сделать после сохранения в журнал (обновить вкладку «Журнал») */
+    public void setOnSaved(Runnable r) { this.onSaved = r; }
 
     /** @return последний результат или null */
     public CalculationResult result() { return result; }

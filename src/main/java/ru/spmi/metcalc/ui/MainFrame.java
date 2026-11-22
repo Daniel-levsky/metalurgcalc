@@ -4,6 +4,9 @@ import ru.spmi.metcalc.model.User;
 import ru.spmi.metcalc.repository.DataStore;
 import ru.spmi.metcalc.service.BackupService;
 import ru.spmi.metcalc.service.CalculationService;
+import ru.spmi.metcalc.service.JournalService;
+import ru.spmi.metcalc.service.ReportService;
+import ru.spmi.metcalc.ui.journal.JournalPanel;
 import ru.spmi.metcalc.ui.calc.CalcPanel;
 import ru.spmi.metcalc.util.AppLog;
 
@@ -48,6 +51,9 @@ public class MainFrame extends JFrame {
     final JTabbedPane tabs = new JTabbedPane();
     /** Вкладка «Расчёт». */
     final CalcPanel calc;
+    /** Вкладка «Журнал». */
+    final JournalPanel journal;
+    private final ReportService reports = new ReportService();
     private final JLabel statusLeft = Ui.muted(" ");
     private final JLabel statusRight = Ui.muted(" ");
     private final JLabel message = Ui.muted(" ");
@@ -67,6 +73,14 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         calc = new CalcPanel(calcService, () -> user, this::say);
+        journal = new JournalPanel(new JournalService(store), () -> user, this::say, (in, id) -> {
+            tabs.setSelectedIndex(0);
+            calc.open(in, id);
+        });
+        calc.setOnSaved(() -> {
+            journal.reloadLists();
+            journal.refresh();
+        });
         setJMenuBar(menu());
 
         JToolBar tb = new JToolBar();
@@ -79,8 +93,8 @@ public class MainFrame extends JFrame {
         save.setToolTipText("Сохранить текущий расчёт в журнал (Ctrl+S)");
         save.addActionListener(e -> calc.save());
         JButton pdf = new JButton("Отчёт PDF");
-        pdf.setEnabled(false);
-        pdf.setToolTipText("Появится на этапе 5 (журнал и отчёты)");
+        pdf.setToolTipText("Отчёт по текущему расчёту: исходные данные, результаты, замечания, ход решения (Ctrl+P)");
+        pdf.addActionListener(e -> reportPdf());
         tb.add(run);
         tb.addSeparator(new Dimension(8, 0));
         tb.add(save);
@@ -92,7 +106,7 @@ public class MainFrame extends JFrame {
         tabs.addTab("Расчёт", calc);
         tabs.addTab("Схемы", new PlaceholderPanel("Схемы МНЛЗ и ЗВО с размерами из расчёта", "этап 6"));
         tabs.addTab("Графики", new PlaceholderPanel("Графики зависимостей и статистика журнала", "этап 6"));
-        tabs.addTab("Журнал", new PlaceholderPanel("Журнал расчётов: поиск, открытие, удаление, импорт и экспорт", "этап 5"));
+        tabs.addTab("Журнал", journal);
         tabs.addTab("Витрина", new PlaceholderPanel("Витрина оборудования с параметрами", "этап 7"));
         tabs.putClientProperty("JTabbedPane.tabHeight", 34);
         tabs.putClientProperty("JTabbedPane.tabAreaInsets", new Insets(0, 8, 0, 0));
@@ -140,9 +154,17 @@ public class MainFrame extends JFrame {
         JMenu file = new JMenu("Файл");
         file.add(item("Новый расчёт (контрольный пример)", KeyStroke.getKeyStroke(KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK), e -> calc.loadExample()));
         file.add(item("Сохранить в журнал", KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK), e -> calc.save()));
-        file.add(later("Импорт…", "этап 5"));
-        file.add(later("Экспорт…", "этап 5"));
-        file.add(later("Отчёт PDF по расчёту…", "этап 5"));
+        file.add(item("Импорт расчётов (CSV, XLSX, JSON)…", KeyStroke.getKeyStroke(KeyEvent.VK_I, InputEvent.CTRL_DOWN_MASK), e -> {
+            tabs.setSelectedComponent(journal);
+            journal.importFile();
+        }));
+        file.add(item("Экспорт журнала (CSV, XLSX, JSON, PDF)…", KeyStroke.getKeyStroke(KeyEvent.VK_E, InputEvent.CTRL_DOWN_MASK), e -> {
+            tabs.setSelectedComponent(journal);
+            journal.exportFile();
+        }));
+        file.add(item("Шаблон импорта…", null, e -> journal.saveTemplate()));
+        file.addSeparator();
+        file.add(item("Отчёт PDF по расчёту…", KeyStroke.getKeyStroke(KeyEvent.VK_P, InputEvent.CTRL_DOWN_MASK), e -> reportPdf()));
         file.addSeparator();
         file.add(item("Сменить пользователя", null, e -> logout()));
         file.add(item("Выход", KeyStroke.getKeyStroke(KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK), e -> dispose()));
@@ -150,7 +172,11 @@ public class MainFrame extends JFrame {
         JMenu data = new JMenu("Данные");
         data.add(item("Рассчитать", KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), e -> calc.calculate()));
         data.add(item("Загрузить контрольный пример", null, e -> calc.loadExample()));
-        data.add(later("Сгенерировать N расчётов…", "этап 5"));
+        data.add(item("Сгенерировать N расчётов…", KeyStroke.getKeyStroke(KeyEvent.VK_G, InputEvent.CTRL_DOWN_MASK), e -> {
+            tabs.setSelectedComponent(journal);
+            journal.generate();
+        }));
+        data.add(item("Журнал расчётов", KeyStroke.getKeyStroke(KeyEvent.VK_J, InputEvent.CTRL_DOWN_MASK), e -> tabs.setSelectedComponent(journal)));
 
         JMenu admin = new JMenu("Администрирование");
         admin.setEnabled(user.isAdmin());
@@ -200,6 +226,23 @@ public class MainFrame extends JFrame {
         i.setEnabled(false);
         i.setToolTipText("Появится на " + stage.replace("этап", "этапе"));
         return i;
+    }
+
+    private void reportPdf() {
+        if (calc.result() == null) {
+            say("Сначала выполните расчёт (F5)");
+            return;
+        }
+        String name = "отчёт_" + calc.result().input().getTitle().replaceAll("[\\\\/:*?\"<>|,=]+", "").replaceAll("\\s+", "_") + ".pdf";
+        Path file = FileDialogs.save(this, "Отчёт PDF по расчёту", name, "pdf");
+        if (file == null) return;
+        try {
+            reports.calculationPdf(calc.result(), user, file);
+            say("Отчёт сохранён: " + file.getFileName());
+            FileDialogs.offerOpen(this, file);
+        } catch (RuntimeException e) {
+            ErrorDialog.show(this, e);
+        }
     }
 
     private void backup() {

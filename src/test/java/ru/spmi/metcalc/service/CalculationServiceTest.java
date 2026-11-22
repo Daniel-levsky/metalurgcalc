@@ -11,7 +11,7 @@ import ru.spmi.metcalc.model.CastingInput;
 import ru.spmi.metcalc.model.CheckLevel;
 import ru.spmi.metcalc.model.ErrorCode;
 import ru.spmi.metcalc.repository.DataStore;
-import ru.spmi.metcalc.ui.calc.ResultRows;
+import ru.spmi.metcalc.report.ResultRows;
 
 import java.util.List;
 

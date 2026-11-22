@@ -74,6 +74,12 @@ public final class UiScreenshots {
         });
         shot(f[0], "06_calc_validation");
 
+        SwingUtilities.invokeAndWait(() -> { f[0].tabs.setSelectedIndex(3); f[0].journal.demo(""); });
+        shot(f[0], "08_journal");
+        SwingUtilities.invokeAndWait(() -> f[0].journal.demo("09г2с"));
+        shot(f[0], "09_journal_search");
+        SwingUtilities.invokeAndWait(() -> { f[0].journal.demo(""); f[0].tabs.setSelectedIndex(0); });
+
         SwingUtilities.invokeAndWait(() -> { f[0].calc.loadExample(); Theme.setDark(true); });
         shot(f[0], "07_calc_dark");
         SwingUtilities.invokeAndWait(() -> Theme.setDark(false));

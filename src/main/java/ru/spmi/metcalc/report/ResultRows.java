@@ -1,4 +1,4 @@
-package ru.spmi.metcalc.ui.calc;
+package ru.spmi.metcalc.report;
 
 import ru.spmi.metcalc.model.CalculationResult;
 import ru.spmi.metcalc.model.CasterResult;
