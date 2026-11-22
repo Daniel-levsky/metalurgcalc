@@ -1,0 +1,272 @@
+package ru.spmi.metcalc.ui;
+
+import ru.spmi.metcalc.model.User;
+import ru.spmi.metcalc.repository.DataStore;
+import ru.spmi.metcalc.service.BackupService;
+import ru.spmi.metcalc.service.CalculationService;
+import ru.spmi.metcalc.ui.calc.CalcPanel;
+import ru.spmi.metcalc.util.AppLog;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.JButton;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JTabbedPane;
+import javax.swing.JToolBar;
+import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
+import javax.swing.UIManager;
+import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Insets;
+import java.awt.event.ActionListener;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.nio.file.Path;
+
+/** Главное окно: меню, панель действий, пять вкладок и строка состояния. */
+public class MainFrame extends JFrame {
+    /** Версия программы. */
+    public static final String VERSION = "1.0";
+
+    private final User user;
+    private final Path dbFile;
+    private final CalculationService calcService;
+    private final BackupService backups;
+
+    /** Вкладки (открыты для тестов интерфейса). */
+    final JTabbedPane tabs = new JTabbedPane();
+    /** Вкладка «Расчёт». */
+    final CalcPanel calc;
+    private final JLabel statusLeft = Ui.muted(" ");
+    private final JLabel statusRight = Ui.muted(" ");
+    private final JLabel message = Ui.muted(" ");
+
+    /**
+     * @param store      хранилище
+     * @param user       вошедший пользователь
+     * @param dbFile     путь к файлу базы (для строки состояния)
+     * @param backupDir  папка резервных копий
+     */
+    public MainFrame(DataStore store, User user, Path dbFile, Path backupDir) {
+        super("Калькулятор металлурга: МНЛЗ");
+        this.user = user;
+        this.dbFile = dbFile;
+        this.calcService = new CalculationService(store);
+        this.backups = new BackupService(store, backupDir);
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+
+        calc = new CalcPanel(calcService, () -> user, this::say);
+        setJMenuBar(menu());
+
+        JToolBar tb = new JToolBar();
+        tb.setFloatable(false);
+        tb.setBorder(new EmptyBorder(6, 10, 6, 10));
+        JButton run = Ui.primary("Рассчитать");
+        run.setToolTipText("Проверить данные и выполнить расчёт (F5)");
+        run.addActionListener(e -> calc.calculate());
+        JButton save = new JButton("Сохранить");
+        save.setToolTipText("Сохранить текущий расчёт в журнал (Ctrl+S)");
+        save.addActionListener(e -> calc.save());
+        JButton pdf = new JButton("Отчёт PDF");
+        pdf.setEnabled(false);
+        pdf.setToolTipText("Появится на этапе 5 (журнал и отчёты)");
+        tb.add(run);
+        tb.addSeparator(new Dimension(8, 0));
+        tb.add(save);
+        tb.addSeparator(new Dimension(8, 0));
+        tb.add(pdf);
+        tb.add(Box.createHorizontalGlue());
+        tb.add(message);
+
+        tabs.addTab("Расчёт", calc);
+        tabs.addTab("Схемы", new PlaceholderPanel("Схемы МНЛЗ и ЗВО с размерами из расчёта", "этап 6"));
+        tabs.addTab("Графики", new PlaceholderPanel("Графики зависимостей и статистика журнала", "этап 6"));
+        tabs.addTab("Журнал", new PlaceholderPanel("Журнал расчётов: поиск, открытие, удаление, импорт и экспорт", "этап 5"));
+        tabs.addTab("Витрина", new PlaceholderPanel("Витрина оборудования с параметрами", "этап 7"));
+        tabs.putClientProperty("JTabbedPane.tabHeight", 34);
+        tabs.putClientProperty("JTabbedPane.tabAreaInsets", new Insets(0, 8, 0, 0));
+
+        JPanel status = new JPanel(new BorderLayout());
+        status.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")), new EmptyBorder(5, 12, 5, 12)));
+        status.add(statusLeft, BorderLayout.WEST);
+        status.add(statusRight, BorderLayout.EAST);
+
+        JPanel root = new JPanel(new BorderLayout());
+        root.add(tb, BorderLayout.NORTH);
+        root.add(tabs, BorderLayout.CENTER);
+        root.add(status, BorderLayout.SOUTH);
+        setContentPane(root);
+        setSize(1440, 900);
+        setMinimumSize(new Dimension(1100, 700));
+        setLocationRelativeTo(null);
+
+        calc.loadExample();
+        refreshStatus();
+    }
+
+    /** Сообщение справа на панели действий. */
+    private void say(String text) {
+        message.setText(text);
+        refreshStatus();
+    }
+
+    private void refreshStatus() {
+        int count;
+        try {
+            count = calcService.journalSize();
+        } catch (RuntimeException e) {
+            count = -1;
+        }
+        statusLeft.setText("Пользователь: " + user.fullName() + " (" + user.login() + (user.isAdmin() ? ", администратор" : "") + ")"
+                + "   ·   записей в журнале: " + (count < 0 ? "?" : count) + "   ·   БД: " + dbFile);
+        statusRight.setText("v" + VERSION + " · тема: " + (Theme.isDark() ? "тёмная" : "светлая"));
+    }
+
+    private JMenuBar menu() {
+        JMenuBar mb = new JMenuBar();
+
+        JMenu file = new JMenu("Файл");
+        file.add(item("Новый расчёт (контрольный пример)", KeyStroke.getKeyStroke(KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK), e -> calc.loadExample()));
+        file.add(item("Сохранить в журнал", KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK), e -> calc.save()));
+        file.add(later("Импорт…", "этап 5"));
+        file.add(later("Экспорт…", "этап 5"));
+        file.add(later("Отчёт PDF по расчёту…", "этап 5"));
+        file.addSeparator();
+        file.add(item("Сменить пользователя", null, e -> logout()));
+        file.add(item("Выход", KeyStroke.getKeyStroke(KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK), e -> dispose()));
+
+        JMenu data = new JMenu("Данные");
+        data.add(item("Рассчитать", KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), e -> calc.calculate()));
+        data.add(item("Загрузить контрольный пример", null, e -> calc.loadExample()));
+        data.add(later("Сгенерировать N расчётов…", "этап 5"));
+
+        JMenu admin = new JMenu("Администрирование");
+        admin.setEnabled(user.isAdmin());
+        admin.setToolTipText(user.isAdmin() ? null : "Доступно только администратору");
+        admin.add(item("Создать резервную копию базы", null, e -> backup()));
+        admin.add(item("Восстановить базу из копии…", null, e -> restore()));
+        admin.add(item("Открыть папку резервных копий", null, e -> openBackupFolder()));
+        admin.addSeparator();
+        admin.add(later("Справочники…", "этап 7"));
+        admin.add(later("Пользователи…", "этап 7"));
+
+        JMenu view = new JMenu("Вид");
+        JRadioButtonMenuItem light = new JRadioButtonMenuItem("Светлая тема", !Theme.isDark());
+        JRadioButtonMenuItem dark = new JRadioButtonMenuItem("Тёмная тема", Theme.isDark());
+        Ui.group(light, dark);
+        light.addActionListener(e -> { Theme.setDark(false); refreshStatus(); });
+        dark.addActionListener(e -> { Theme.setDark(true); refreshStatus(); });
+        view.add(light);
+        view.add(dark);
+        view.addSeparator();
+        view.add(item("Крупнее", KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, InputEvent.CTRL_DOWN_MASK), e -> Theme.changeSize(1)));
+        view.add(item("Мельче", KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, InputEvent.CTRL_DOWN_MASK), e -> Theme.changeSize(-1)));
+        view.add(item("Обычный размер", KeyStroke.getKeyStroke(KeyEvent.VK_0, InputEvent.CTRL_DOWN_MASK), e -> Theme.changeSize(0)));
+
+        JMenu help = new JMenu("Справка");
+        help.add(later("Справочная система", "этап 7"));
+        help.add(later("Блок-схема алгоритма", "этап 7"));
+        help.add(item("О программе", null, e -> about()));
+
+        mb.add(file);
+        mb.add(data);
+        mb.add(admin);
+        mb.add(view);
+        mb.add(help);
+        return mb;
+    }
+
+    private static JMenuItem item(String text, KeyStroke key, ActionListener action) {
+        JMenuItem i = new JMenuItem(text);
+        if (key != null) i.setAccelerator(key);
+        i.addActionListener(action);
+        return i;
+    }
+
+    private static JMenuItem later(String text, String stage) {
+        JMenuItem i = new JMenuItem(text);
+        i.setEnabled(false);
+        i.setToolTipText("Появится на " + stage.replace("этап", "этапе"));
+        return i;
+    }
+
+    private void backup() {
+        try {
+            Path p = backups.backup(user);
+            AppLog.info("Резервная копия: " + p);
+            say("Резервная копия создана: " + p.getFileName());
+            JOptionPane.showMessageDialog(this, "Резервная копия создана:\n" + p, "Резервная копия", JOptionPane.INFORMATION_MESSAGE);
+        } catch (RuntimeException e) {
+            ErrorDialog.show(this, e);
+        }
+    }
+
+    private void restore() {
+        JFileChooser fc = new JFileChooser(backups.list().isEmpty() ? null : backups.list().get(0).getParent().toFile());
+        fc.setDialogTitle("Восстановить базу из резервной копии");
+        fc.setFileFilter(new FileNameExtensionFilter("Резервные копии MetCalc (*.db)", "db"));
+        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        Path source = fc.getSelectedFile().toPath();
+        int ok = JOptionPane.showConfirmDialog(this,
+                "Текущие данные будут заменены данными из файла\n" + source.getFileName()
+                        + "\n\nПеред заменой программа сохранит страховочную копию текущей базы. Продолжить?",
+                "Восстановление базы", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (ok != JOptionPane.OK_OPTION) return;
+        try {
+            Path safety = backups.restore(user, source);
+            AppLog.info("Восстановление из " + source + ", страховочная копия " + safety);
+            say("База восстановлена из " + source.getFileName());
+            JOptionPane.showMessageDialog(this, "База восстановлена.\nСтраховочная копия прежней базы:\n" + safety,
+                    "Восстановление базы", JOptionPane.INFORMATION_MESSAGE);
+        } catch (RuntimeException e) {
+            ErrorDialog.show(this, e);
+        }
+    }
+
+    private void openBackupFolder() {
+        try {
+            java.nio.file.Files.createDirectories(backups.folder());
+            java.awt.Desktop.getDesktop().open(backups.folder().toFile());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Папка резервных копий:\n" + backups.folder(), "Резервные копии", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void about() {
+        JLabel l = new JLabel("<html><b>Калькулятор металлурга: МНЛЗ</b> · версия " + VERSION + "<br><br>"
+                + "Расчёт основных параметров МНЛЗ (гл. 8) и тепловой расчёт зоны вторичного<br>"
+                + "охлаждения (гл. 10) по методичке О. К. Токового «Производство стали и сплавов».<br><br>"
+                + "Курсовая работа по дисциплине «Программирование», вариант 5.<br>"
+                + "Выполнил: Могилевский Д. Д., гр. ИСТ-24-1. Руководитель: Гурко А. В.<br><br>"
+                + "Java " + System.getProperty("java.version") + " · Swing + FlatLaf · SQLite</html>", SwingConstants.LEFT);
+        JOptionPane.showMessageDialog(this, l, "О программе", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void logout() {
+        AppLog.info("Выход пользователя " + user.login());
+        loggingOut = true;
+        dispose();
+        if (onLogout != null) onLogout.run();
+    }
+
+    private Runnable onLogout;
+    private boolean loggingOut;
+
+    /** @return true, если окно закрыто командой «Сменить пользователя» */
+    public boolean isLoggingOut() { return loggingOut; }
+
+    /** @param r что сделать после «Сменить пользователя» (показать окно входа снова) */
+    public void setOnLogout(Runnable r) { this.onLogout = r; }
+}

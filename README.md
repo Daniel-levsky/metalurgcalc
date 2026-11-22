@@ -16,7 +16,11 @@ mvn package
 java -jar target/metcalc-1.0.0-all.jar
 ```
 
-Тесты: `mvn test`.
+Тесты: `mvn test`. В IntelliJ IDEA — правой кнопкой по `ru.spmi.metcalc.app.Main` → Run.
+
+При первом запуске программа создаёт базу `%APPDATA%\MetCalc\metcalc.db` и заполняет её справочниками и 120 расчётами.
+Учётные записи для проверки: `admin` / `Admin2026` (администратор), `student` / `Mnlz2026` (пользователь).
+Журнал работы — `%APPDATA%\MetCalc\metcalc.log`.
 
 ## Структура
 
@@ -29,7 +33,9 @@ java -jar target/metcalc-1.0.0-all.jar
 | `security` | хеширование паролей PBKDF2 |
 | `validation` | правила полей ввода |
 | `service`, `io` | сценарии приложения (вход, резервное копирование), импорт и экспорт |
-| `ui` | интерфейс Swing (FlatLaf) |
+| `ui` | интерфейс Swing (FlatLaf): окно входа, главное окно, вкладка «Расчёт» (`ui.calc`) |
+| `app` | точка входа `Main` |
+| `util` | форматирование чисел, пути, журнал работы `metcalc.log` |
 
 ## Найденная ошибка в методичке
 

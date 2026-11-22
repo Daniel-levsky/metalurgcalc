@@ -67,6 +67,9 @@ public class BackupService {
         return safety;
     }
 
+    /** @return папка резервных копий */
+    public Path folder() { return folder; }
+
     /** @return файлы резервных копий в папке, новые сверху */
     public List<Path> list() {
         if (!Files.isDirectory(folder)) return List.of();
