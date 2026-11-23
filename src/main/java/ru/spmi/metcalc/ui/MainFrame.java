@@ -7,6 +7,14 @@ import ru.spmi.metcalc.service.CalculationService;
 import ru.spmi.metcalc.service.JournalService;
 import ru.spmi.metcalc.service.ReportService;
 import ru.spmi.metcalc.ui.journal.JournalPanel;
+import ru.spmi.metcalc.repository.ReferenceRepository;
+import ru.spmi.metcalc.service.AdminService;
+import ru.spmi.metcalc.ui.admin.ReferencesDialog;
+import ru.spmi.metcalc.ui.admin.UsersDialog;
+import ru.spmi.metcalc.ui.chart.ChartsPanel;
+import ru.spmi.metcalc.ui.help.HelpFrame;
+import ru.spmi.metcalc.ui.scheme.SchemePanel;
+import ru.spmi.metcalc.ui.showcase.ShowcasePanel;
 import ru.spmi.metcalc.ui.calc.CalcPanel;
 import ru.spmi.metcalc.util.AppLog;
 
@@ -30,6 +38,7 @@ import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.event.ActionListener;
@@ -54,6 +63,14 @@ public class MainFrame extends JFrame {
     /** Вкладка «Журнал». */
     final JournalPanel journal;
     private final ReportService reports = new ReportService();
+    private final AdminService adminService;
+    private final ReferenceRepository refs;
+    /** Вкладка «Схемы». */
+    final SchemePanel schemes;
+    /** Вкладка «Графики». */
+    final ChartsPanel charts;
+    /** Вкладка «Витрина». */
+    final ShowcasePanel showcase;
     private final JLabel statusLeft = Ui.muted(" ");
     private final JLabel statusRight = Ui.muted(" ");
     private final JLabel message = Ui.muted(" ");
@@ -70,12 +87,29 @@ public class MainFrame extends JFrame {
         this.dbFile = dbFile;
         this.calcService = new CalculationService(store);
         this.backups = new BackupService(store, backupDir);
+        this.adminService = new AdminService(store);
+        this.refs = store.references();
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         calc = new CalcPanel(calcService, () -> user, this::say);
         journal = new JournalPanel(new JournalService(store), () -> user, this::say, (in, id) -> {
             tabs.setSelectedIndex(0);
             calc.open(in, id);
+        });
+        JournalService journalService = new JournalService(store);
+        schemes = new SchemePanel(this::say);
+        charts = new ChartsPanel(() -> journalService.find(JournalService.Filter.ALL), this::say);
+        showcase = new ShowcasePanel(store.equipment(), eq -> {
+            String what = calc.applyEquipment(eq);
+            if (what != null) {
+                tabs.setSelectedIndex(0);
+                say("Подставлено из витрины: " + what + ". Нажмите «Рассчитать»");
+            }
+            return what;
+        });
+        calc.addResultListener(r -> {
+            schemes.setResult(r);
+            charts.setResult(r);
         });
         calc.setOnSaved(() -> {
             journal.reloadLists();
@@ -104,10 +138,10 @@ public class MainFrame extends JFrame {
         tb.add(message);
 
         tabs.addTab("Расчёт", calc);
-        tabs.addTab("Схемы", new PlaceholderPanel("Схемы МНЛЗ и ЗВО с размерами из расчёта", "этап 6"));
-        tabs.addTab("Графики", new PlaceholderPanel("Графики зависимостей и статистика журнала", "этап 6"));
+        tabs.addTab("Схемы", schemes);
+        tabs.addTab("Графики", charts);
         tabs.addTab("Журнал", journal);
-        tabs.addTab("Витрина", new PlaceholderPanel("Витрина оборудования с параметрами", "этап 7"));
+        tabs.addTab("Витрина", showcase);
         tabs.putClientProperty("JTabbedPane.tabHeight", 34);
         tabs.putClientProperty("JTabbedPane.tabAreaInsets", new Insets(0, 8, 0, 0));
 
@@ -177,6 +211,9 @@ public class MainFrame extends JFrame {
             journal.generate();
         }));
         data.add(item("Журнал расчётов", KeyStroke.getKeyStroke(KeyEvent.VK_J, InputEvent.CTRL_DOWN_MASK), e -> tabs.setSelectedComponent(journal)));
+        data.addSeparator();
+        data.add(item(user.isAdmin() ? "Справочники (просмотр и правка)…" : "Справочники…", null,
+                e -> new ReferencesDialog(this, adminService, user).setVisible(true)));
 
         JMenu admin = new JMenu("Администрирование");
         admin.setEnabled(user.isAdmin());
@@ -185,8 +222,7 @@ public class MainFrame extends JFrame {
         admin.add(item("Восстановить базу из копии…", null, e -> restore()));
         admin.add(item("Открыть папку резервных копий", null, e -> openBackupFolder()));
         admin.addSeparator();
-        admin.add(later("Справочники…", "этап 7"));
-        admin.add(later("Пользователи…", "этап 7"));
+        admin.add(item("Пользователи и журнал аудита…", null, e -> new UsersDialog(this, adminService, user).setVisible(true)));
 
         JMenu view = new JMenu("Вид");
         JRadioButtonMenuItem light = new JRadioButtonMenuItem("Светлая тема", !Theme.isDark());
@@ -202,8 +238,10 @@ public class MainFrame extends JFrame {
         view.add(item("Обычный размер", KeyStroke.getKeyStroke(KeyEvent.VK_0, InputEvent.CTRL_DOWN_MASK), e -> Theme.changeSize(0)));
 
         JMenu help = new JMenu("Справка");
-        help.add(later("Справочная система", "этап 7"));
-        help.add(later("Блок-схема алгоритма", "этап 7"));
+        help.add(item("Справочная система", KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0), e -> HelpFrame.open(refs, helpTopic())));
+        help.add(item("Блок-схема алгоритма", null, e -> HelpFrame.open(refs, "Блок-схема алгоритма (ГОСТ 19.701-90)")));
+        help.add(item("Сообщения об ошибках", null, e -> HelpFrame.open(refs, "Сообщения об ошибках E-001…E-060")));
+        help.addSeparator();
         help.add(item("О программе", null, e -> about()));
 
         mb.add(file);
@@ -221,11 +259,12 @@ public class MainFrame extends JFrame {
         return i;
     }
 
-    private static JMenuItem later(String text, String stage) {
-        JMenuItem i = new JMenuItem(text);
-        i.setEnabled(false);
-        i.setToolTipText("Появится на " + stage.replace("этап", "этапе"));
-        return i;
+    /** @return статья справки по текущей вкладке */
+    private String helpTopic() {
+        Component c = tabs.getSelectedComponent();
+        if (c == journal) return "Журнал, фильтры, импорт и экспорт";
+        if (c == schemes || c == charts) return "Схемы и графики";
+        return "Первый расчёт за 5 шагов";
     }
 
     private void reportPdf() {

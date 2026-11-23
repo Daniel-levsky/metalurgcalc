@@ -97,6 +97,30 @@ public class ReferenceDao implements ReferenceRepository {
         }
     }
 
+    /** Изменяемые таблицы: ключевые столбцы и столбцы значений. */
+    private static final Map<String, List<List<String>>> EDITABLE = Map.of(
+            "billet_speeds", List.of(List.of("size_mm"), List.of("v_min", "v_max")),
+            "slab_speeds", List.of(List.of("group_id", "thickness_mm"), List.of("v_min", "v_max")),
+            "ladle_limits", List.of(List.of("capacity_t"), List.of("max_cast_min")));
+
+    @Override
+    public void updateValue(String table, Map<String, Double> key, String column, double value) {
+        List<List<String>> spec = EDITABLE.get(table);
+        if (spec == null || !spec.get(1).contains(column) || !key.keySet().equals(new java.util.HashSet<>(spec.get(0)))) {
+            throw new IllegalArgumentException("изменение не разрешено: " + table + "." + column);
+        }
+        StringBuilder sql = new StringBuilder("UPDATE " + table + " SET " + column + " = ? WHERE ");
+        List<String> keys = spec.get(0);
+        for (int i = 0; i < keys.size(); i++) sql.append(i > 0 ? " AND " : "").append(keys.get(i)).append(" = ?");
+        try (PreparedStatement ps = db.connection().prepareStatement(sql.toString())) {
+            ps.setDouble(1, value);
+            for (int i = 0; i < keys.size(); i++) ps.setDouble(i + 2, key.get(keys.get(i)));
+            if (ps.executeUpdate() != 1) throw new DataAccessException(ErrorCode.E032, table + " " + key, null);
+        } catch (SQLException e) {
+            throw new DataAccessException(ErrorCode.E031, "изменение " + table, e);
+        }
+    }
+
     @Override
     public double maxCastingTime(double ladleCapacityT) {
         double[][] t = pairs("SELECT capacity_t, max_cast_min FROM ladle_limits ORDER BY capacity_t");

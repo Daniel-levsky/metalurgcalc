@@ -22,4 +22,15 @@ public interface ReferenceRepository extends ReferenceTables {
      * @return заголовки и строки для окна «Справочники»
      */
     TableData table(String table);
+
+    /**
+     * Меняет одно значение в таблице методички (8.1–8.3). Таблица, ключевые и изменяемые столбцы
+     * проверяются по белому списку, поэтому в SQL не попадает ничего постороннего.
+     *
+     * @param table  таблица: billet_speeds, slab_speeds или ladle_limits
+     * @param key    значения ключевых столбцов: столбец → значение
+     * @param column изменяемый столбец (v_min, v_max или max_cast_min)
+     * @param value  новое значение
+     */
+    void updateValue(String table, java.util.Map<String, Double> key, String column, double value);
 }

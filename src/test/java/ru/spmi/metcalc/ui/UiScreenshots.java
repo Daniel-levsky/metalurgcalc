@@ -80,8 +80,51 @@ public final class UiScreenshots {
         shot(f[0], "09_journal_search");
         SwingUtilities.invokeAndWait(() -> { f[0].journal.demo(""); f[0].tabs.setSelectedIndex(0); });
 
-        SwingUtilities.invokeAndWait(() -> { f[0].calc.loadExample(); Theme.setDark(true); });
+        SwingUtilities.invokeAndWait(() -> { f[0].calc.loadExample(); f[0].tabs.setSelectedIndex(1); });
+        String[] sv = {"10_scheme_general", "11_scheme_zones", "12_scheme_nozzles"};
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            SwingUtilities.invokeAndWait(() -> f[0].schemes.select(ru.spmi.metcalc.report.SchemeRenderer.View.values()[k]));
+            shot(f[0], sv[i]);
+        }
+        SwingUtilities.invokeAndWait(() -> f[0].tabs.setSelectedIndex(2));
+        ru.spmi.metcalc.report.Charts.Kind[] ks = {ru.spmi.metcalc.report.Charts.Kind.DEPTH_SPEED, ru.spmi.metcalc.report.Charts.Kind.TEMPERATURE,
+                ru.spmi.metcalc.report.Charts.Kind.JOURNAL_SCATTER};
+        for (int i = 0; i < ks.length; i++) {
+            int k = i;
+            SwingUtilities.invokeAndWait(() -> f[0].charts.select(ks[k]));
+            shot(f[0], "13_chart_" + i);
+        }
+        SwingUtilities.invokeAndWait(() -> f[0].tabs.setSelectedIndex(4));
+        shot(f[0], "14_showcase");
+
+        ru.spmi.metcalc.ui.help.HelpFrame[] hf = new ru.spmi.metcalc.ui.help.HelpFrame[1];
+        SwingUtilities.invokeAndWait(() -> { hf[0] = new ru.spmi.metcalc.ui.help.HelpFrame(store.references()); hf[0].setVisible(true);
+            hf[0].show("Коэффициент теплоотдачи (10.3)"); });
+        shot(hf[0], "15_help_formula");
+        SwingUtilities.invokeAndWait(() -> hf[0].show("Теплосодержание заготовки (10.4)–(10.6)"));
+        shot(hf[0], "16_help_enthalpy");
+        SwingUtilities.invokeAndWait(() -> hf[0].show("Блок-схема алгоритма (ГОСТ 19.701-90)"));
+        shot(hf[0], "17_help_flowchart");
+        SwingUtilities.invokeAndWait(() -> hf[0].show("Таблицы методички 8.1–8.3, 9.1"));
+        shot(hf[0], "18_help_tables");
+        SwingUtilities.invokeAndWait(hf[0]::dispose);
+        javax.imageio.ImageIO.write(ru.spmi.metcalc.ui.help.Flowchart.image(1.5), "png", new File(out, "19_flowchart_full.png"));
+
+        ru.spmi.metcalc.service.AdminService as = new ru.spmi.metcalc.service.AdminService(store);
+        javax.swing.JDialog[] dl = new javax.swing.JDialog[1];
+        SwingUtilities.invokeAndWait(() -> { dl[0] = new ru.spmi.metcalc.ui.admin.ReferencesDialog(f[0], as, admin); dl[0].setModal(false); dl[0].setVisible(true);
+            ((javax.swing.JTabbedPane) ((javax.swing.JPanel) dl[0].getContentPane()).getComponent(0)).setSelectedIndex(2); });
+        shot(dl[0], "20_references");
+        SwingUtilities.invokeAndWait(dl[0]::dispose);
+        SwingUtilities.invokeAndWait(() -> { dl[0] = new ru.spmi.metcalc.ui.admin.UsersDialog(f[0], as, admin); dl[0].setModal(false); dl[0].setVisible(true); });
+        shot(dl[0], "21_users");
+        SwingUtilities.invokeAndWait(dl[0]::dispose);
+
+        SwingUtilities.invokeAndWait(() -> { f[0].tabs.setSelectedIndex(0); f[0].calc.loadExample(); Theme.setDark(true); });
         shot(f[0], "07_calc_dark");
+        SwingUtilities.invokeAndWait(() -> f[0].tabs.setSelectedIndex(1));
+        shot(f[0], "22_scheme_dark");
         SwingUtilities.invokeAndWait(() -> Theme.setDark(false));
         System.exit(0);
     }

@@ -131,6 +131,21 @@ public class UserDao implements UserRepository {
         }
     }
 
+    @Override
+    public List<String[]> auditLog(int limit) {
+        List<String[]> out = new ArrayList<>();
+        try (PreparedStatement ps = db.connection().prepareStatement(
+                "SELECT a.at, u.login, a.action, a.details FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT ?")) {
+            ps.setInt(1, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) out.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)});
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException(ErrorCode.E030, "журнал аудита", e);
+        }
+        return out;
+    }
+
     private static User map(ResultSet rs) throws SQLException {
         return new User(rs.getLong("id"), rs.getString("login"), rs.getString("full_name"), Role.byId(rs.getInt("role_id")),
                 rs.getString("password_hash"), rs.getString("salt"), rs.getString("created_at"),

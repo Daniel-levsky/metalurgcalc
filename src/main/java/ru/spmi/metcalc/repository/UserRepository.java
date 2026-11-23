@@ -47,4 +47,10 @@ public interface UserRepository {
      * @param details подробности
      */
     void audit(Long userId, String action, String details);
+
+    /**
+     * @param limit сколько последних записей
+     * @return журнал аудита, новые сверху: {время, логин, действие, подробности}
+     */
+    List<String[]> auditLog(int limit);
 }

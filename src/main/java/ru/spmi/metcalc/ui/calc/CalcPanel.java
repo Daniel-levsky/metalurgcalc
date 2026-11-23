@@ -642,6 +642,48 @@ public class CalcPanel extends JPanel {
     }
 
     private Runnable onSaved = () -> { };
+    private final List<Consumer<CalculationResult>> resultListeners = new ArrayList<>();
+
+    /** @param l кому сообщать о новом результате (схемы, графики) */
+    public void addResultListener(Consumer<CalculationResult> l) {
+        resultListeners.add(l);
+        if (result != null) l.accept(result);
+    }
+
+    /**
+     * Подставляет параметры оборудования из витрины в форму.
+     *
+     * @param e оборудование
+     * @return что подставлено (для сообщения) или null, если подставлять нечего
+     */
+    public String applyEquipment(Equipment e) {
+        String pic = e.picture() == null ? "" : e.picture();
+        switch (pic) {
+            case "CONVERTER", "EAF" -> {
+                for (int i = 0; i < furnace.getItemCount(); i++) {
+                    if (furnace.getItemAt(i) instanceof Equipment f && f.id() == e.id()) furnace.setSelectedIndex(i);
+                }
+                return "агрегат «" + e.name() + "»: M = " + Fmt.num(e.capacityT(), 0) + " т, τпл = " + Fmt.num(e.cycleMin(), 0) + " мин";
+            }
+            case "LADLE" -> {
+                furnace.setSelectedItem(MANUAL);
+                heatMass.set(e.capacityT());
+                return "ковш «" + e.name() + "»: садка M = " + Fmt.num(e.capacityT(), 0) + " т";
+            }
+            case "VERTICAL" -> casterType.setSelectedItem(CasterType.VERTICAL);
+            case "RADIAL" -> casterType.setSelectedItem(e.subtitle() != null && e.subtitle().contains("двухфаз")
+                    ? CasterType.RADIAL_TWO_PHASE : CasterType.RADIAL_SOLID);
+            case "CURVED" -> casterType.setSelectedItem(CasterType.CURVED);
+            case "MOULD" -> mouldType.setSelectedItem(e.name().startsWith("Профил") ? MouldType.PROFILED_VERTICAL
+                    : e.subtitle() != null && e.subtitle().contains("вертик") ? MouldType.SMOOTH_VERTICAL : MouldType.SMOOTH_CURVED);
+            case "NOZZLE_FLAT" -> nozzleType.setSelectedItem(NozzleType.FLAT_100);
+            case "NOZZLE_ROUND" -> nozzleType.setSelectedItem(NozzleType.ROUND_60);
+            default -> {
+                return null;
+            }
+        }
+        return e.name() + " — " + (pic.startsWith("NOZZLE") ? "тип форсунок" : pic.equals("MOULD") ? "тип кристаллизатора" : "тип МНЛЗ");
+    }
 
     /** @param r что сделать после сохранения в журнал (обновить вкладку «Журнал») */
     public void setOnSaved(Runnable r) { this.onSaved = r; }
@@ -739,6 +781,7 @@ public class CalcPanel extends JPanel {
             shellManual.set(r.mouldExit().shellMm());
             loading = false;
         }
+        for (Consumer<CalculationResult> l : resultListeners) l.accept(r);
         status.accept(id != null ? "Расчёт выполнен и сохранён в журнал: запись № " + id
                 : "Расчёт выполнен" + (r.status() == CheckLevel.ERROR ? " с ошибками — см. «Замечания»" : ""));
     }

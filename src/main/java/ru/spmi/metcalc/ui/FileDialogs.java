@@ -18,7 +18,8 @@ public final class FileDialogs {
             "xlsx", "Excel (*.xlsx)",
             "json", "JSON (*.json)",
             "pdf", "PDF (*.pdf)",
-            "db", "Резервная копия MetCalc (*.db)");
+            "db", "Резервная копия MetCalc (*.db)",
+            "png", "Рисунок PNG (*.png)");
 
     private FileDialogs() { }
 

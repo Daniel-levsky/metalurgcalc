@@ -160,6 +160,15 @@ public final class PdfReports {
                 p.setSpacingAfter(5);
                 doc.add(p);
             }
+
+            doc.newPage();
+            heading(doc, "5. Схема и графики");
+            picture(doc, SchemeRenderer.image(r, SchemeRenderer.View.GENERAL, 1300, 820, 2));
+            picture(doc, SchemeRenderer.image(r, SchemeRenderer.View.ZONES, 1300, 640, 2));
+            doc.newPage();
+            for (Charts.Kind k : new Charts.Kind[]{Charts.Kind.DEPTH_SPEED, Charts.Kind.TEMPERATURE}) {
+                picture(doc, Charts.image(Charts.create(k, r, List.of(), Charts.Style.light()), 1100, 640, 2));
+            }
             doc.close();
         } catch (DocumentException e) {
             throw new IOException(e);
@@ -218,12 +227,49 @@ public final class PdfReports {
     }
 
     /**
+     * Одна картинка (схема или график) на листе А4 альбомной ориентации.
+     *
+     * @param title заголовок
+     * @param img   изображение
+     * @param file  куда сохранить
+     * @throws IOException ошибка записи
+     */
+    public static void image(String title, java.awt.image.BufferedImage img, Path file) throws IOException {
+        fonts();
+        Document doc = new Document(PageSize.A4.rotate(), 30, 30, 30, 40);
+        try (OutputStream out = Files.newOutputStream(file)) {
+            PdfWriter.getInstance(doc, out);
+            footer(doc);
+            doc.open();
+            doc.add(new Paragraph(title, b(14)));
+            doc.add(new Paragraph("Сформирован " + LocalDateTime.now().format(NOW), f(8.5f, MUTED)));
+            com.lowagie.text.Image im = com.lowagie.text.Image.getInstance(img, null);
+            im.scaleToFit(doc.getPageSize().getWidth() - 60, doc.getPageSize().getHeight() - 120);
+            im.setAlignment(Element.ALIGN_CENTER);
+            doc.add(im);
+            doc.close();
+        } catch (DocumentException e) {
+            throw new IOException(e);
+        } finally {
+            if (doc.isOpen()) doc.close();
+        }
+    }
+
+    /**
      * @param iso дата «гггг-ММ-дд чч:мм:сс»
      * @return «дд.ММ.гггг чч:мм»
      */
     public static String date(String iso) {
         if (iso == null || iso.length() < 16) return iso == null ? "" : iso;
         return iso.substring(8, 10) + "." + iso.substring(5, 7) + "." + iso.substring(0, 4) + " " + iso.substring(11, 16);
+    }
+
+    private static void picture(Document doc, java.awt.image.BufferedImage img) throws IOException, DocumentException {
+        com.lowagie.text.Image im = com.lowagie.text.Image.getInstance(img, null);
+        im.scaleToFit(doc.getPageSize().getWidth() - doc.leftMargin() - doc.rightMargin(), 330);
+        im.setAlignment(Element.ALIGN_CENTER);
+        im.setSpacingAfter(8);
+        doc.add(im);
     }
 
     private static void footer(Document doc) {

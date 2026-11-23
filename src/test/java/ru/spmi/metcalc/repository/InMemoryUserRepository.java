@@ -51,4 +51,14 @@ public class InMemoryUserRepository implements UserRepository {
     public void audit(Long userId, String action, String details) {
         audit.add(new String[]{String.valueOf(userId), action, details});
     }
+
+    @Override
+    public List<String[]> auditLog(int limit) {
+        List<String[]> out = new ArrayList<>();
+        for (int i = audit.size() - 1; i >= 0 && out.size() < limit; i--) {
+            String[] a = audit.get(i);
+            out.add(new String[]{"", a[0], a[1], a[2]});
+        }
+        return out;
+    }
 }
