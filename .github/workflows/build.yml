@@ -5,6 +5,12 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия релиза (тег будет v<версия>)"
+        default: "1.0.0"
+        required: true
 
 permissions:
   contents: write
@@ -28,7 +34,7 @@ jobs:
 
   windows-installer:
     needs: test
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,6 +59,9 @@ jobs:
       - name: Релиз
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: MetCalc ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           files: |
             target/installer/*.exe
             target/metcalc-*-all.jar
