@@ -82,6 +82,21 @@ public final class Theme {
         }
     }
 
+    private static java.util.List<java.awt.Image> icons;
+
+    /** @return иконка программы в нескольких размерах (для заголовков окон и панели задач) */
+    public static synchronized java.util.List<java.awt.Image> icons() {
+        if (icons == null) {
+            java.util.List<java.awt.Image> list = new java.util.ArrayList<>();
+            for (int s : new int[]{16, 32, 48, 64, 128, 256}) {
+                java.net.URL u = Theme.class.getResource("/icons/metcalc-" + s + ".png");
+                if (u != null) list.add(new javax.swing.ImageIcon(u).getImage());
+            }
+            icons = list;
+        }
+        return icons;
+    }
+
     /** @return хранилище настроек пользователя или null, если недоступно */
     public static Preferences preferences() { return PREFS; }
 }

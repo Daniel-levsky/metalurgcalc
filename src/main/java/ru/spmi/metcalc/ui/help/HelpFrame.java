@@ -74,6 +74,7 @@ public class HelpFrame extends JFrame {
         super("Справка — Калькулятор металлурга");
         this.refs = refs;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        setIconImages(ru.spmi.metcalc.ui.Theme.icons());
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
         tree.setRowHeight(26);

@@ -61,6 +61,7 @@ public final class LoginDialog extends JDialog {
         super((java.awt.Frame) null, "Вход — Калькулятор металлурга", true);
         this.auth = auth;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        setIconImages(Theme.icons());
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBorder(new EmptyBorder(22, 30, 22, 30));

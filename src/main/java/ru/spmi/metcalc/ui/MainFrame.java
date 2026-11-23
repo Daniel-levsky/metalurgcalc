@@ -90,6 +90,7 @@ public class MainFrame extends JFrame {
         this.adminService = new AdminService(store);
         this.refs = store.references();
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        setIconImages(Theme.icons());
 
         calc = new CalcPanel(calcService, () -> user, this::say);
         journal = new JournalPanel(new JournalService(store), () -> user, this::say, (in, id) -> {

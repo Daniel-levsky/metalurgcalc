@@ -1,0 +1,7 @@
+packaging/*.bat text eol=crlf
+packaging/*.iss text eol=crlf
+mvnw.cmd text eol=crlf
+mvnw text eol=lf
+*.ico binary
+*.png binary
+*.ttf binary
